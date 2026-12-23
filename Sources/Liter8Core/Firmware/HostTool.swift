@@ -20,7 +20,7 @@ enum HostTool {
     /// Every directory searched, in order, with duplicates removed.
     static func searchPath() -> [String] {
         let fromEnvironment = (ProcessInfo.processInfo.environment["PATH"] ?? "")
-            .split(separator: Character(pathListSeparator))
+            .split(separator: pathListSeparator.first ?? ":")
             .map(String.init)
             .filter { !$0.isEmpty }
         let candidates = fromEnvironment
