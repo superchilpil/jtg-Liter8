@@ -1,6 +1,25 @@
 import Dispatch
 import Foundation
 
+#if os(Windows)
+/// Windows process supervision. Foundation's Process owns the child process;
+/// cancellation forwarding will be upgraded to Job Objects in a later stage.
+public enum InterruptibleProcess: Sendable {
+    public static func supervising<T>(_ process: Process, _ body: () throws -> T) rethrows -> T {
+        try body()
+    }
+
+    public static func run(_ process: Process, foregroundTerminal: Bool = false) throws {
+        try process.run()
+        process.waitUntilExit()
+    }
+
+    public static func beginSupervising(_ process: Process) -> () -> Void {
+        { }
+    }
+}
+#else
+
 /// Runs a child process so that interrupting Liter8 also stops what Liter8
 /// started.
 ///
@@ -142,3 +161,5 @@ public enum InterruptibleProcess: Sendable {
         }
     }
 }
+
+#endif
