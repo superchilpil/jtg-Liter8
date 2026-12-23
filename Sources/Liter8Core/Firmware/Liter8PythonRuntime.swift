@@ -28,7 +28,7 @@ public enum Liter8PythonRuntime {
 
         let expectedMarker = try requirementsDigest(resources.requirementsFile)
         let developmentDirectory = resources.developmentVenvDirectory
-        let developmentPython = developmentDirectory.appendingPathComponent("bin/python3")
+        let developmentPython = pythonExecutable(in: developmentDirectory)
         let developmentMarker = developmentDirectory.appendingPathComponent(requirementsMarker)
         // A venv can be isolated but stale. Once device transport added PyUSB,
         // accepting any old .venv would make usbliter8ctl fail only after the
@@ -39,7 +39,7 @@ public enum Liter8PythonRuntime {
         }
 
         let managedDirectory = managedVenvDirectory(environment: environment)
-        let managedPython = managedDirectory.appendingPathComponent("bin/python3")
+        let managedPython = pythonExecutable(in: managedDirectory)
         let marker = managedDirectory.appendingPathComponent(requirementsMarker)
         if pythonIsUsable(managedPython),
            (try? String(contentsOf: marker, encoding: .utf8)) == expectedMarker {
@@ -91,7 +91,7 @@ public enum Liter8PythonRuntime {
         print("provisioning Liter8 Python environment: \(destination.path)")
         try run(hostPython, ["-m", "venv", staging.path])
 
-        let python = staging.appendingPathComponent("bin/python3")
+        let python = pythonExecutable(in: staging)
         try run(python, ["-m", "pip", "install", "-r", requirements.path])
         guard pythonIsUsable(python) else {
             throw PatchfinderError.invalidFixture(
@@ -117,7 +117,7 @@ public enum Liter8PythonRuntime {
             throw error
         }
         try? fileManager.removeItem(at: previous)
-        return destination.appendingPathComponent("bin/python3")
+        return pythonExecutable(in: destination)
     }
 
     private static func hostPython(environment: [String: String]) throws -> URL {
@@ -125,18 +125,38 @@ public enum Liter8PythonRuntime {
         if let explicit = environment["LITER8_HOST_PYTHON"], !explicit.isEmpty {
             candidates.append(URL(fileURLWithPath: explicit))
         }
+        #if os(Windows)
+        candidates += [
+            URL(fileURLWithPath: "python.exe"),
+            URL(fileURLWithPath: "py.exe"),
+        ]
+        #else
         candidates += [
             URL(fileURLWithPath: "/opt/homebrew/bin/python3"),
             URL(fileURLWithPath: "/usr/local/bin/python3"),
             URL(fileURLWithPath: "/usr/bin/python3"),
         ]
+        #endif
 
-        for candidate in candidates where FileManager.default.isExecutableFile(atPath: candidate.path) {
-            return candidate
+        for candidate in candidates {
+            if candidate.pathComponents.count == 1 {
+                if let found = HostTool.locate(candidate.lastPathComponent) { return found }
+            } else if FileManager.default.isExecutableFile(atPath: candidate.path) {
+                return candidate
+            }
         }
         throw PatchfinderError.invalidFixture(
             "no host python3 was found; install Python or set LITER8_HOST_PYTHON"
         )
+    }
+
+    /// Python virtual environments use different executable directories by host.
+    private static func pythonExecutable(in directory: URL) -> URL {
+        #if os(Windows)
+        return directory.appendingPathComponent("Scripts/python.exe")
+        #else
+        return directory.appendingPathComponent("bin/python3")
+        #endif
     }
 
     private static func pythonIsUsable(_ python: URL) -> Bool {
