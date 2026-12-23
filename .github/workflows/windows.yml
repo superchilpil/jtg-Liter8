@@ -1,0 +1,38 @@
+name: Windows build
+
+on:
+  push:
+    branches: [windows-port]
+  pull_request:
+    branches: [windows-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Install Swift 6.0
+        uses: step-security/gha-setup-swift@v0
+        with:
+          swift-version: swift-6.0-release
+          swift-build: 6.0-RELEASE
+
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Resolve package dependencies
+        run: swift package resolve
+
+      - name: Build Liter8
+        run: swift build -v
+
+      - name: Run core tests
+        run: swift test --skip KernelFixtureTests --skip KernelEndToEndTests --skip ReleaseFixtureTests
